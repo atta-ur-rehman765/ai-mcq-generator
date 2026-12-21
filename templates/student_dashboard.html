@@ -5,7 +5,7 @@
   <aside class="side-panel"><p class="eyebrow">Student workspace</p><h1>Ready to learn, {{ current_user.name.split()[0] }}?</h1><div class="stats"><div><strong>{{ quizzes|length }}</strong><span>Available</span></div><div><strong>{{ attempts|length }}</strong><span>Attempts</span></div></div></aside>
   <div class="workspace">
     <section class="panel"><div class="panel-head"><div><span class="eyebrow">Assigned work</span><h2>Available quizzes</h2></div></div>
-      {% if quizzes %}<div class="card-list">{% for quiz in quizzes %}<a class="quiz-card" href="{{ url_for('quiz_detail', quiz_id=quiz.id) }}"><div><b>{{ quiz.title }}</b><small>{{ quiz.topic }} · {{ quiz.questions|length }} questions · {{ quiz.time_limit }} min</small></div><span class="status published">Available</span></a>{% endfor %}</div>{% else %}<div class="empty-state">No quizzes are available yet.</div>{% endif %}
+      {% if quizzes %}<div class="card-list">{% for quiz in quizzes %}<a class="quiz-card" href="{{ url_for('quiz_detail', quiz_id=quiz.id) }}"><div><b>{{ quiz.title }}</b><small>{{ quiz.topic }} · {{ quiz.questions|length }} questions · {{ quiz.time_limit }} min</small></div><span class="status published">Start quiz</span></a>{% endfor %}</div>{% else %}<div class="empty-state">No quizzes are available yet. Check back after your instructor publishes one.</div>{% endif %}
     </section>
   </div>
 </section>

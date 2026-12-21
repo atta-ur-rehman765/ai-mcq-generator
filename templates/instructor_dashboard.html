@@ -10,19 +10,33 @@
   <div class="workspace">
     <section class="panel">
       <div class="panel-head"><div><span class="eyebrow">Step 1</span><h2>Add source material</h2></div></div>
-      <form method="post" action="{{ url_for('create_material') }}" enctype="multipart/form-data" class="stack-form">
+      <form method="post" action="{{ url_for('create_material') }}" enctype="multipart/form-data" class="stack-form" data-loading-form>
         <label>Title<input name="title" placeholder="e.g. Biology Chapter 4" required></label>
-        <label>Upload PDF, DOCX or TXT<input type="file" name="file" accept=".pdf,.docx,.txt"></label>
+        <label class="file-drop">Upload PDF, DOCX or TXT<input type="file" name="file" accept=".pdf,.docx,.txt"><span id="file-name">Choose a document</span></label>
         <div class="or-divider">or paste text</div>
-        <label><span class="sr-only">Pasted material</span><textarea name="text" rows="8" placeholder="Paste lecture notes or learning material here..."></textarea></label>
-        <button class="button primary" type="submit">Save source</button>
+        <label><span>Pasted material</span><textarea name="text" rows="8" placeholder="Paste lecture notes or learning material here..." minlength="50"></textarea></label>
+        <button class="button primary" type="submit"><span>Save source</span></button>
       </form>
     </section>
+
+    {% if materials %}
+    <section class="panel">
+      <div class="panel-head"><div><span class="eyebrow">Library</span><h2>Your source materials</h2></div></div>
+      <div class="card-list">
+        {% for material in materials %}
+        <article class="source-card">
+          <div><b>{{ material.title }}</b><small>{{ material.source_type|upper }} · {{ material.text|length }} characters · {{ material.created_at.strftime('%d %b %Y') }}</small></div>
+          <form method="post" action="{{ url_for('delete_material', material_id=material.id) }}" onsubmit="return confirm('Delete this source material?')"><button class="icon-button" type="submit" aria-label="Delete {{ material.title }}">Delete</button></form>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
 
     <section class="panel">
       <div class="panel-head"><div><span class="eyebrow">Step 2</span><h2>Generate a quiz</h2></div></div>
       {% if materials %}
-      <form method="post" action="{{ url_for('generate_quiz') }}" class="grid-form">
+      <form method="post" action="{{ url_for('generate_quiz') }}" class="grid-form" data-loading-form>
         <label>Source material<select name="material_id" required>{% for material in materials %}<option value="{{ material.id }}">{{ material.title }}</option>{% endfor %}</select></label>
         <label>Quiz title<input name="title" placeholder="Chapter review"></label>
         <label>Topic<input name="topic" placeholder="e.g. Photosynthesis" required></label>
@@ -30,7 +44,7 @@
         <label>Difficulty<select name="difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></label>
         <label>Question type<select name="question_type"><option value="multiple_choice">Multiple choice</option></select></label>
         <label>Time limit (minutes)<input type="number" name="time_limit" min="5" max="180" value="30"></label>
-        <button class="button primary" type="submit">Generate with Gemini</button>
+        <button class="button primary" type="submit"><span>Generate with Gemini</span></button>
       </form>
       {% else %}<div class="empty-state">Save source material before generating a quiz.</div>{% endif %}
     </section>
@@ -38,7 +52,7 @@
     <section class="panel">
       <div class="panel-head"><div><span class="eyebrow">Library</span><h2>Your quizzes</h2></div></div>
       {% if quizzes %}
-      <div class="card-list">{% for quiz in quizzes %}<a class="quiz-card" href="{{ url_for('quiz_detail', quiz_id=quiz.id) }}"><div><b>{{ quiz.title }}</b><small>{{ quiz.topic }} · {{ quiz.difficulty }}</small></div><span class="status {{ 'published' if quiz.is_published else 'draft' }}">{{ 'Published' if quiz.is_published else 'Draft' }}</span></a>{% endfor %}</div>
+      <div class="card-list">{% for quiz in quizzes %}<article class="quiz-card"><a class="quiz-card-link" href="{{ url_for('quiz_detail', quiz_id=quiz.id) }}"><div><b>{{ quiz.title }}</b><small>{{ quiz.topic }} · {{ quiz.difficulty }} · {{ quiz.questions|length }} questions</small></div><span class="status {{ 'published' if quiz.is_published else 'draft' }}">{{ 'Published' if quiz.is_published else 'Draft' }}</span></a><form method="post" action="{{ url_for('delete_quiz', quiz_id=quiz.id) }}" onsubmit="return confirm('Delete this quiz and all its questions?')"><button class="icon-button" type="submit">Delete</button></form></article>{% endfor %}</div>
       {% else %}<div class="empty-state">No quizzes yet.</div>{% endif %}
     </section>
   </div>

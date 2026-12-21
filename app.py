@@ -89,6 +89,7 @@ class Attempt(db.Model):
     percentage = db.Column(db.Float, nullable=False)
     answers = db.Column(db.Text, nullable=False)
     submitted_at = db.Column(db.DateTime, default=datetime.utcnow)
+    quiz = db.relationship("Quiz")
 
 
 @login_manager.user_loader
@@ -158,8 +159,16 @@ SOURCE MATERIAL:
     }).encode("utf-8")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
     request_obj = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(request_obj, timeout=90) as response:
-        response_data = json.loads(response.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(request_obj, timeout=90) as response:
+            response_data = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace")
+        if exc.code == 401 or exc.code == 403:
+            raise RuntimeError("Gemini rejected the API key. Check GEMINI_API_KEY.") from exc
+        if exc.code == 429:
+            raise RuntimeError("Gemini rate limit reached. Wait and try again.") from exc
+        raise RuntimeError(f"Gemini request failed (HTTP {exc.code}). {detail[:180]}") from exc
     try:
         raw = response_data["candidates"][0]["content"]["parts"][0]["text"]
         parsed = json.loads(raw)
@@ -432,6 +441,36 @@ def attempts():
         abort(403)
     history = Attempt.query.filter_by(student_id=current_user.id).order_by(Attempt.submitted_at.desc()).all()
     return render_template("attempts.html", attempts=history)
+
+
+@app.route("/materials/<int:material_id>/delete", methods=["POST"])
+@login_required
+def delete_material(material_id):
+    if current_user.role != "instructor":
+        abort(403)
+    material = db.session.get(SourceMaterial, material_id)
+    if not material or material.instructor_id != current_user.id:
+        abort(404)
+    linked_quizzes = Quiz.query.filter_by(source_material_id=material.id).all()
+    if linked_quizzes:
+        flash("Unlink or delete quizzes created from this source before deleting it.", "error")
+        return redirect(url_for("instructor_dashboard"))
+    db.session.delete(material)
+    db.session.commit()
+    flash("Source material deleted.", "success")
+    return redirect(url_for("instructor_dashboard"))
+
+
+@app.route("/quizzes/<int:quiz_id>/delete", methods=["POST"])
+@login_required
+def delete_quiz(quiz_id):
+    quiz = db.session.get(Quiz, quiz_id)
+    if not quiz or quiz.instructor_id != current_user.id or current_user.role != "instructor":
+        abort(403)
+    db.session.delete(quiz)
+    db.session.commit()
+    flash("Quiz deleted.", "success")
+    return redirect(url_for("instructor_dashboard"))
 
 
 @app.errorhandler(413)

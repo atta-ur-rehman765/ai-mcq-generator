@@ -4,7 +4,7 @@ import pytest
 
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
-from app import app, db, User, clean_text
+from app import app, db, User, SourceMaterial, clean_text
 
 
 @pytest.fixture
@@ -41,3 +41,19 @@ def test_duplicate_email(client):
 
 def test_clean_text():
     assert clean_text("  hello \r\n\r\n world  ") == "hello\n\nworld"
+
+
+def test_instructor_can_save_and_delete_source(client):
+    client.post("/signup", data={"name": "Teacher", "email": "teacher@example.com", "password": "securepass", "role": "instructor"})
+    response = client.post(
+        "/materials/create",
+        data={"title": "Chapter 1", "text": "Photosynthesis converts light energy into chemical energy stored in glucose. " * 2},
+        follow_redirects=True,
+    )
+    assert b"Source material saved" in response.data
+    with app.app_context():
+        material = SourceMaterial.query.filter_by(title="Chapter 1").first()
+        assert material is not None
+        material_id = material.id
+    response = client.post(f"/materials/{material_id}/delete", follow_redirects=True)
+    assert b"Source material deleted" in response.data

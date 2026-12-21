@@ -7,7 +7,7 @@
   <div class="card-list">
     {% for attempt in attempts %}
     <article class="quiz-card">
-      <div><b>Quiz attempt {{ attempt.id }}</b><small>{{ attempt.submitted_at.strftime('%d %b %Y, %H:%M') }}</small></div>
+      <div><b>{{ attempt.quiz.title }}</b><small>{{ attempt.submitted_at.strftime('%d %b %Y, %H:%M') }}</small></div>
       <span class="status published">{{ attempt.score }}/{{ attempt.total }} · {{ attempt.percentage|round(1) }}%</span>
     </article>
     {% endfor %}

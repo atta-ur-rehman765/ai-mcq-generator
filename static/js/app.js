@@ -10,6 +10,26 @@ if (timer) {
       clearInterval(interval);
       document.getElementById("attempt-form").submit();
     }
+
+    const fileInput = document.querySelector('input[type="file"][name="file"]');
+    const fileName = document.getElementById("file-name");
+    if (fileInput && fileName) {
+      fileInput.addEventListener("change", () => {
+        fileName.textContent = fileInput.files[0] ? fileInput.files[0].name : "Choose a document";
+      });
+    }
+
+    document.querySelectorAll("[data-loading-form]").forEach((form) => {
+      form.addEventListener("submit", () => {
+        const button = form.querySelector('button[type="submit"]');
+        if (button) {
+          button.disabled = true;
+          button.classList.add("loading");
+          const label = button.querySelector("span");
+          if (label) label.textContent = "Please wait...";
+        }
+      });
+    });
     remaining -= 1;
   }, 1000);
 }
