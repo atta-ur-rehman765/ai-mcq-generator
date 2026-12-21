@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Instructor Dashboard - QuizCraft AI{% endblock %}
+{% block content %}
+<section class="dashboard">
+  <aside class="side-panel">
+    <p class="eyebrow">Instructor workspace</p>
+    <h1>Good to see you, {{ current_user.name.split()[0] }}.</h1>
+    <div class="stats"><div><strong>{{ materials|length }}</strong><span>Sources</span></div><div><strong>{{ quizzes|length }}</strong><span>Quizzes</span></div></div>
+  </aside>
+  <div class="workspace">
+    <section class="panel">
+      <div class="panel-head"><div><span class="eyebrow">Step 1</span><h2>Add source material</h2></div></div>
+      <form method="post" action="{{ url_for('create_material') }}" enctype="multipart/form-data" class="stack-form">
+        <label>Title<input name="title" placeholder="e.g. Biology Chapter 4" required></label>
+        <label>Upload PDF, DOCX or TXT<input type="file" name="file" accept=".pdf,.docx,.txt"></label>
+        <div class="or-divider">or paste text</div>
+        <label><span class="sr-only">Pasted material</span><textarea name="text" rows="8" placeholder="Paste lecture notes or learning material here..."></textarea></label>
+        <button class="button primary" type="submit">Save source</button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><div><span class="eyebrow">Step 2</span><h2>Generate a quiz</h2></div></div>
+      {% if materials %}
+      <form method="post" action="{{ url_for('generate_quiz') }}" class="grid-form">
+        <label>Source material<select name="material_id" required>{% for material in materials %}<option value="{{ material.id }}">{{ material.title }}</option>{% endfor %}</select></label>
+        <label>Quiz title<input name="title" placeholder="Chapter review"></label>
+        <label>Topic<input name="topic" placeholder="e.g. Photosynthesis" required></label>
+        <label>Number of questions<input type="number" name="count" min="1" max="20" value="5"></label>
+        <label>Difficulty<select name="difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></label>
+        <label>Question type<select name="question_type"><option value="multiple_choice">Multiple choice</option></select></label>
+        <label>Time limit (minutes)<input type="number" name="time_limit" min="5" max="180" value="30"></label>
+        <button class="button primary" type="submit">Generate with Gemini</button>
+      </form>
+      {% else %}<div class="empty-state">Save source material before generating a quiz.</div>{% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><div><span class="eyebrow">Library</span><h2>Your quizzes</h2></div></div>
+      {% if quizzes %}
+      <div class="card-list">{% for quiz in quizzes %}<a class="quiz-card" href="{{ url_for('quiz_detail', quiz_id=quiz.id) }}"><div><b>{{ quiz.title }}</b><small>{{ quiz.topic }} · {{ quiz.difficulty }}</small></div><span class="status {{ 'published' if quiz.is_published else 'draft' }}">{{ 'Published' if quiz.is_published else 'Draft' }}</span></a>{% endfor %}</div>
+      {% else %}<div class="empty-state">No quizzes yet.</div>{% endif %}
+    </section>
+  </div>
+</section>
+{% endblock %}

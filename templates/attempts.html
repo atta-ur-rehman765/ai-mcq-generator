@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Attempt History - QuizCraft AI{% endblock %}
+{% block content %}
+<section class="content-page">
+  <div class="page-heading"><div><span class="eyebrow">Progress</span><h1>Attempt history</h1></div></div>
+  {% if attempts %}
+  <div class="card-list">
+    {% for attempt in attempts %}
+    <article class="quiz-card">
+      <div><b>Quiz attempt {{ attempt.id }}</b><small>{{ attempt.submitted_at.strftime('%d %b %Y, %H:%M') }}</small></div>
+      <span class="status published">{{ attempt.score }}/{{ attempt.total }} · {{ attempt.percentage|round(1) }}%</span>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">No attempts submitted yet.</div>
+  {% endif %}
+</section>
+{% endblock %}

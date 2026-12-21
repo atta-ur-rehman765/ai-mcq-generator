@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Create account - QuizCraft AI{% endblock %}
+{% block content %}
+<section class="auth-shell">
+  <form class="auth-card" method="post">
+    <span class="eyebrow">Get started</span>
+    <h1>Create account</h1>
+    <label>Full name<input type="text" name="name" autocomplete="name" required></label>
+    <label>Email address<input type="email" name="email" autocomplete="email" required></label>
+    <label>Password <small>Minimum 8 characters</small><input type="password" name="password" minlength="8" autocomplete="new-password" required></label>
+    <label>Role<select name="role"><option value="student">Student</option><option value="instructor">Instructor</option></select></label>
+    <button class="button primary" type="submit">Create account</button>
+  </form>
+</section>
+{% endblock %}

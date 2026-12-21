@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div>
+    <span class="eyebrow">AI-powered learning</span>
+    <h1>Turn any learning material into a <span>smart quiz.</span></h1>
+    <p>Create source-grounded MCQs, publish them to students, and turn results into a clear learning loop.</p>
+    <div class="hero-actions"><a class="button primary" href="{{ url_for('signup') }}">Create free account</a><a class="button secondary" href="{{ url_for('login') }}">Sign in</a></div>
+  </div>
+  <div class="hero-card" aria-label="Quiz preview">
+    <div class="preview-head"><span>Photosynthesis</span><b>3 / 5</b></div>
+    <div class="progress"><span></span></div>
+    <p class="question-label">Question 3</p>
+    <h3>Which pigment directly absorbs light for photosynthesis?</h3>
+    <div class="preview-options"><button>Starch</button><button class="selected">Chlorophyll <span>✓</span></button><button>Glucose</button><button>Xylem</button></div>
+  </div>
+</section>
+{% endblock %}

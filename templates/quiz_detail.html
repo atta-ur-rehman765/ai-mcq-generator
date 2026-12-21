@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ quiz.title }} - QuizCraft AI{% endblock %}
+{% block content %}
+<section class="content-page">
+  <div class="page-heading"><div><span class="eyebrow">{{ quiz.topic }}</span><h1>{{ quiz.title }}</h1><p>{{ questions|length }} questions · {{ quiz.difficulty }} difficulty · {{ quiz.time_limit }} minutes</p></div>
+    {% if current_user.role == 'instructor' %}<form method="post" action="{{ url_for('publish_quiz', quiz_id=quiz.id) }}"><button class="button {{ 'secondary' if quiz.is_published else 'primary' }}" type="submit">{{ 'Unpublish' if quiz.is_published else 'Publish quiz' }}</button></form>{% else %}<a class="button primary" href="{{ url_for('attempt_quiz', quiz_id=quiz.id) }}">Start quiz</a>{% endif %}
+  </div>
+  <div class="question-list">{% for question in questions %}<article class="question-card"><span class="question-number">{{ loop.index }}</span><div><h2>{{ question.text }}</h2><ol class="option-list">{% for option in question.options %}<li>{{ option }}</li>{% endfor %}</ol>{% if current_user.role == 'instructor' %}<div class="answer-key"><b>Answer:</b> {{ question.correct_answer }}<p>{{ question.explanation }}</p></div>{% endif %}</div></article>{% endfor %}</div>
+</section>
+{% endblock %}

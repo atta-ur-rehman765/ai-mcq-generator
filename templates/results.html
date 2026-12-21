@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block title %}Results - QuizCraft AI{% endblock %}
+{% block content %}
+<section class="content-page">
+  <div class="result-banner"><div class="score-ring" style="--score: {{ percentage }}"><b>{{ percentage|round|int }}%</b></div><div><span class="eyebrow">Quiz complete</span><h1>{{ score }} out of {{ total }} correct</h1><p>{{ quiz.title }}</p></div></div>
+  <div class="question-list">{% for item in details %}<article class="question-card {% if item.is_correct %}correct{% else %}incorrect{% endif %}"><span class="question-number">{{ loop.index }}</span><div><h2>{{ item.text }}</h2><ul class="result-options">{% for option in item.options %}<li class="{% if option == item.correct_answer %}right{% elif option == item.selected %}wrong{% endif %}">{{ option }}</li>{% endfor %}</ul><p><b>Correct answer:</b> {{ item.correct_answer }}</p><p class="explanation">{{ item.explanation }}</p></div></article>{% endfor %}</div>
+</section>
+{% endblock %}

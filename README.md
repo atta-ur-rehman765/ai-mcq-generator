@@ -1,0 +1,41 @@
+# AI Quiz & MCQ Generator
+
+A role-based Flask application that generates source-grounded MCQs using the Gemini API.
+
+## Features
+
+- Instructor and student accounts with secure password hashing
+- PDF, DOCX, and TXT document text extraction
+- Pasted lecture material support
+- Gemini-powered MCQ generation with topic, count, type, and difficulty controls
+- Quiz assignment and availability
+- Timed student attempts and automatic scoring
+- Explanations and attempt history
+- SQLite persistence and responsive UI
+
+## Setup
+
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+$env:GEMINI_API_KEY="your-key"
+$env:GEMINI_MODEL="gemini-2.5-flash"
+flask --app app run --debug
+```
+
+Open `http://127.0.0.1:5000`.
+
+## Gemini API
+
+Get a Gemini API key from Google AI Studio and set `GEMINI_API_KEY`. The application never stores the key in the database or source files.
+
+## Data and Evaluation
+
+The system supports instructor-owned course materials and explicitly labels the source text used for generation. See `docs/DATASET_AND_EVALUATION.md`.
+
+## Tests
+
+```powershell
+pytest -q
+```

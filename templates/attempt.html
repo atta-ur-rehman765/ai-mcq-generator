@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Attempt {{ quiz.title }} - QuizCraft AI{% endblock %}
+{% block content %}
+<section class="content-page">
+  <div class="attempt-header"><div><span class="eyebrow">Quiz attempt</span><h1>{{ quiz.title }}</h1></div><div class="timer" data-limit="{{ quiz.time_limit * 60 }}"><span id="timer">--:--</span></div></div>
+  <form method="post" id="attempt-form">
+    {% for question in questions %}<fieldset class="attempt-question"><legend><span>{{ loop.index }}</span>{{ question.text }}</legend>{% for option in question.options %}<label class="radio-option"><input type="radio" name="question_{{ question.id }}" value="{{ option }}" required><span>{{ option }}</span></label>{% endfor %}</fieldset>{% endfor %}
+    <button class="button primary" type="submit">Submit quiz</button>
+  </form>
+</section>
+{% endblock %}
