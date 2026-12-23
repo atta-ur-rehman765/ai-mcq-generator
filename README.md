@@ -20,7 +20,7 @@ py -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 $env:GEMINI_API_KEY="your-key"
-$env:GEMINI_MODEL="gemini-2.5-flash"
+$env:GEMINI_MODEL="gemini-3.5-flash-lite"
 flask --app app run --debug
 ```
 

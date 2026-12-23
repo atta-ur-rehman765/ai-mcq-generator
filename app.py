@@ -143,7 +143,7 @@ def generate_questions(source_text, topic, count, difficulty, question_type):
     if not api_key:
         raise RuntimeError("GEMINI_API_KEY is not configured.")
 
-    model = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     prompt = f"""Generate {count} {difficulty}-difficulty {question_type.replace('_', ' ')} questions.
 Topic: {topic}
 Use only the supplied source material. Do not invent facts.
