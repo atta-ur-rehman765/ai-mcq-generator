@@ -24,6 +24,8 @@ $env:GEMINI_MODEL="gemini-2.5-flash"
 flask --app app run --debug
 ```
 
+Alternatively, copy `.env.example` to `.env`, replace `your_api_key_here` with your Gemini API key, and keep `.env` private.
+
 Open `http://127.0.0.1:5000`.
 
 ## Gemini API
