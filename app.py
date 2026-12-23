@@ -2,6 +2,7 @@ import json
 import os
 import re
 import secrets
+import socket
 import urllib.request
 import urllib.error
 from datetime import datetime, timedelta
@@ -171,6 +172,17 @@ SOURCE MATERIAL:
         if exc.code == 429:
             raise RuntimeError("Gemini rate limit reached. Wait and try again.") from exc
         raise RuntimeError(f"Gemini request failed (HTTP {exc.code}). {detail[:180]}") from exc
+    except urllib.error.URLError as exc:
+        if isinstance(exc.reason, socket.gaierror):
+            raise RuntimeError(
+                "Can't reach Gemini because this computer couldn't resolve Google's API address. "
+                "Check your internet connection, DNS, VPN, or firewall, then try again."
+            ) from exc
+        raise RuntimeError(
+            "Couldn't connect to Gemini. Check your internet connection or firewall, then try again."
+        ) from exc
+    except TimeoutError as exc:
+        raise RuntimeError("Gemini took too long to respond. Please try again.") from exc
     try:
         raw = response_data["candidates"][0]["content"]["parts"][0]["text"]
         parsed = json.loads(raw)

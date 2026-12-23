@@ -1,9 +1,12 @@
 import os
+import socket
+import urllib.error
 
 import pytest
 
 os.environ["DATABASE_URL"] = "sqlite:///:memory:"
 
+import app as quiz_app
 from app import app, db, User, SourceMaterial, clean_text
 
 
@@ -57,3 +60,15 @@ def test_instructor_can_save_and_delete_source(client):
         material_id = material.id
     response = client.post(f"/materials/{material_id}/delete", follow_redirects=True)
     assert b"Source material deleted" in response.data
+
+
+def test_gemini_dns_failure_has_actionable_message(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-key")
+
+    def fail_to_resolve(*_args, **_kwargs):
+        raise urllib.error.URLError(socket.gaierror(11001, "getaddrinfo failed"))
+
+    monkeypatch.setattr(quiz_app.urllib.request, "urlopen", fail_to_resolve)
+
+    with pytest.raises(RuntimeError, match="Check your internet connection, DNS, VPN, or firewall"):
+        quiz_app.generate_questions("A sufficiently long synthetic source.", "test", 1, "easy", "multiple_choice")
