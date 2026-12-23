@@ -9,6 +9,7 @@ from pathlib import Path
 
 import fitz
 from docx import Document as DocxDocument
+from dotenv import load_dotenv
 from flask import Flask, abort, flash, redirect, render_template, request, jsonify, send_from_directory, url_for
 from flask_login import LoginManager, UserMixin, current_user, login_required, login_user, logout_user
 from flask_sqlalchemy import SQLAlchemy
@@ -17,6 +18,7 @@ from werkzeug.utils import secure_filename
 
 
 BASE_DIR = Path(__file__).resolve().parent
+load_dotenv(BASE_DIR / ".env")
 UPLOAD_DIR = BASE_DIR / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
 ALLOWED_EXTENSIONS = {"pdf", "docx", "txt"}
