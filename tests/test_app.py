@@ -72,3 +72,57 @@ def test_gemini_dns_failure_has_actionable_message(monkeypatch):
 
     with pytest.raises(RuntimeError, match="Check your internet connection, DNS, VPN, or firewall"):
         quiz_app.generate_questions("A sufficiently long synthetic source.", "test", 1, "easy", "multiple_choice")
+
+
+def test_quiz_generation_allows_50_and_rejects_51(client, monkeypatch):
+    client.post(
+        "/signup",
+        data={"name": "Teacher", "email": "limit@example.com", "password": "securepass", "role": "instructor"},
+    )
+    client.post(
+        "/materials/create",
+        data={
+            "title": "Boundary Source",
+            "text": "Plants use sunlight to convert water and carbon dioxide into glucose and oxygen. " * 2,
+        },
+    )
+    with app.app_context():
+        material = SourceMaterial.query.filter_by(title="Boundary Source").first()
+        material_id = material.id
+
+    calls = []
+
+    def fake_generate(_source, _topic, count, _difficulty, _question_type):
+        calls.append(count)
+        return [{
+            "question": "What do plants use for photosynthesis?",
+            "options": ["Sunlight", "Plastic", "Metal", "Sand"],
+            "correct_answer": "Sunlight",
+            "explanation": "The source says plants use sunlight.",
+        }]
+
+    monkeypatch.setattr(quiz_app, "generate_questions", fake_generate)
+    form = {
+        "material_id": str(material_id),
+        "title": "Boundary Quiz",
+        "topic": "Photosynthesis",
+        "difficulty": "medium",
+        "question_type": "multiple_choice",
+        "time_limit": "30",
+    }
+
+    response = client.post(
+        "/quizzes/generate",
+        data={**form, "count": "51"},
+        follow_redirects=True,
+    )
+    assert b"Use 1-50 questions" in response.data
+    assert calls == []
+
+    response = client.post(
+        "/quizzes/generate",
+        data={**form, "count": "50"},
+        follow_redirects=True,
+    )
+    assert calls == [50]
+    assert b"Boundary Quiz" in response.data

@@ -145,7 +145,7 @@ def generate_questions(source_text, topic, count, difficulty, question_type):
         raise RuntimeError("GEMINI_API_KEY is not configured.")
 
     model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
-    prompt = f"""Generate {count} {difficulty}-difficulty {question_type.replace('_', ' ')} questions.
+    prompt = f"""Generate exactly {count} {difficulty}-difficulty {question_type.replace('_', ' ')} questions.
 Topic: {topic}
 Use only the supplied source material. Do not invent facts.
 Avoid duplicate questions and ambiguous or repeated options.
@@ -158,12 +158,16 @@ SOURCE MATERIAL:
 """
     payload = json.dumps({
         "contents": [{"parts": [{"text": prompt}]}],
-        "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"},
+        "generationConfig": {
+            "temperature": 0.2,
+            "responseMimeType": "application/json",
+            "maxOutputTokens": 8192,
+        },
     }).encode("utf-8")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
     request_obj = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(request_obj, timeout=90) as response:
+        with urllib.request.urlopen(request_obj, timeout=180) as response:
             response_data = json.loads(response.read().decode("utf-8"))
     except urllib.error.HTTPError as exc:
         detail = exc.read().decode("utf-8", errors="replace")
@@ -339,8 +343,8 @@ def generate_quiz():
     if difficulty not in {"easy", "medium", "hard"} or question_type != "multiple_choice":
         flash("Choose a supported difficulty and question type.", "error")
         return redirect(url_for("instructor_dashboard"))
-    if not 1 <= count <= 20 or not 5 <= time_limit <= 180:
-        flash("Use 1–20 questions and a 5–180 minute time limit.", "error")
+    if not 1 <= count <= 50 or not 5 <= time_limit <= 180:
+        flash("Use 1-50 questions and a 5-180 minute time limit.", "error")
         return redirect(url_for("instructor_dashboard"))
     try:
         items = generate_questions(material.text, topic, count, difficulty, question_type)

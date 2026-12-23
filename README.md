@@ -7,7 +7,7 @@ A role-based Flask application that generates source-grounded MCQs using the Gem
 - Instructor and student accounts with secure password hashing
 - PDF, DOCX, and TXT document text extraction
 - Pasted lecture material support
-- Gemini-powered MCQ generation with topic, count, type, and difficulty controls
+- Gemini-powered MCQ generation with topic, 1-50 question count, type, and difficulty controls
 - Quiz assignment and availability
 - Timed student attempts and automatic scoring
 - Explanations and attempt history

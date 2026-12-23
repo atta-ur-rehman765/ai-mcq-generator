@@ -40,7 +40,7 @@
         <label>Source material<select name="material_id" required>{% for material in materials %}<option value="{{ material.id }}">{{ material.title }}</option>{% endfor %}</select></label>
         <label>Quiz title<input name="title" placeholder="Chapter review"></label>
         <label>Topic<input name="topic" placeholder="e.g. Photosynthesis" required></label>
-        <label>Number of questions<input type="number" name="count" min="1" max="20" value="5"></label>
+        <label>Number of questions<input type="number" name="count" min="1" max="50" value="5"><small>Choose between 1 and 50 questions.</small></label>
         <label>Difficulty<select name="difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></label>
         <label>Question type<select name="question_type"><option value="multiple_choice">Multiple choice</option></select></label>
         <label>Time limit (minutes)<input type="number" name="time_limit" min="5" max="180" value="30"></label>
