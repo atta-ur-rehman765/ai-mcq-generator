@@ -3,6 +3,7 @@ import os
 import re
 import secrets
 import socket
+import time
 import urllib.request
 import urllib.error
 from datetime import datetime, timedelta
@@ -23,6 +24,7 @@ load_dotenv(BASE_DIR / ".env")
 UPLOAD_DIR = BASE_DIR / "uploads"
 UPLOAD_DIR.mkdir(exist_ok=True)
 ALLOWED_EXTENSIONS = {"pdf", "docx", "txt"}
+PASSING_PERCENTAGE = 50
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", secrets.token_hex(32))
@@ -145,13 +147,21 @@ def generate_questions(source_text, topic, count, difficulty, question_type):
         raise RuntimeError("GEMINI_API_KEY is not configured.")
 
     model = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    if question_type == "true_false":
+        options_example = '["True", "False"]'
+        question_format = """For every question, options must be exactly ["True", "False"].
+The correct_answer must be exactly "True" or "False"."""
+    else:
+        options_example = '["A", "B", "C", "D"]'
+        question_format = """Each question must have exactly four distinct options.
+The correct_answer must exactly match one options value."""
     prompt = f"""Generate exactly {count} {difficulty}-difficulty {question_type.replace('_', ' ')} questions.
 Topic: {topic}
 Use only the supplied source material. Do not invent facts.
 Avoid duplicate questions and ambiguous or repeated options.
 Return valid JSON only using this exact shape:
-{{"questions":[{{"question":"...", "options":["A","B","C","D"], "correct_answer":"...", "explanation":"..."}}]}}
-The correct_answer must exactly match one options value.
+{{"questions":[{{"question":"...", "options":{options_example}, "correct_answer":"...", "explanation":"..."}}]}}
+{question_format}
 For every question, explain why it is correct using source-grounded information.
 SOURCE MATERIAL:
 {source_text[:12000]}
@@ -166,27 +176,36 @@ SOURCE MATERIAL:
     }).encode("utf-8")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
     request_obj = urllib.request.Request(url, data=payload, headers={"Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(request_obj, timeout=180) as response:
-            response_data = json.loads(response.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace")
-        if exc.code == 401 or exc.code == 403:
-            raise RuntimeError("Gemini rejected the API key. Check GEMINI_API_KEY.") from exc
-        if exc.code == 429:
-            raise RuntimeError("Gemini rate limit reached. Wait and try again.") from exc
-        raise RuntimeError(f"Gemini request failed (HTTP {exc.code}). {detail[:180]}") from exc
-    except urllib.error.URLError as exc:
-        if isinstance(exc.reason, socket.gaierror):
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(request_obj, timeout=180) as response:
+                response_data = json.loads(response.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="replace")
+            if exc.code == 503 and attempt < 2:
+                time.sleep(2 ** attempt)
+                continue
+            if exc.code == 401 or exc.code == 403:
+                raise RuntimeError("Gemini rejected the API key. Check GEMINI_API_KEY.") from exc
+            if exc.code == 429:
+                raise RuntimeError("Gemini rate limit reached. Wait and try again.") from exc
+            if exc.code == 503:
+                raise RuntimeError(
+                    "Gemini is temporarily overloaded. Please retry in a minute; your source material is saved."
+                ) from exc
+            raise RuntimeError(f"Gemini request failed (HTTP {exc.code}). {detail[:180]}") from exc
+        except urllib.error.URLError as exc:
+            if isinstance(exc.reason, socket.gaierror):
+                raise RuntimeError(
+                    "Can't reach Gemini because this computer couldn't resolve Google's API address. "
+                    "Check your internet connection, DNS, VPN, or firewall, then try again."
+                ) from exc
             raise RuntimeError(
-                "Can't reach Gemini because this computer couldn't resolve Google's API address. "
-                "Check your internet connection, DNS, VPN, or firewall, then try again."
+                "Couldn't connect to Gemini. Check your internet connection or firewall, then try again."
             ) from exc
-        raise RuntimeError(
-            "Couldn't connect to Gemini. Check your internet connection or firewall, then try again."
-        ) from exc
-    except TimeoutError as exc:
-        raise RuntimeError("Gemini took too long to respond. Please try again.") from exc
+        except TimeoutError as exc:
+            raise RuntimeError("Gemini took too long to respond. Please try again.") from exc
     try:
         raw = response_data["candidates"][0]["content"]["parts"][0]["text"]
         parsed = json.loads(raw)
@@ -201,7 +220,15 @@ SOURCE MATERIAL:
         options = [clean_text(str(option)) for option in item.get("options", []) if clean_text(str(option))]
         answer = clean_text(item.get("correct_answer", ""))
         explanation = clean_text(item.get("explanation", ""))
-        if not question or len(options) != 4 or len(set(options)) != 4 or answer not in options:
+        if question_type == "true_false":
+            normalized_answer = answer.casefold()
+            if normalized_answer not in {"true", "false"}:
+                continue
+            options = ["True", "False"]
+            answer = normalized_answer.capitalize()
+        elif len(options) != 4 or len(set(options)) != 4 or answer not in options:
+            continue
+        if not question:
             continue
         key = question.lower()
         if key in seen:
@@ -213,8 +240,10 @@ SOURCE MATERIAL:
             "correct_answer": answer,
             "explanation": explanation or "The answer is supported by the supplied source material.",
         })
-    if len(cleaned) < 1:
-        raise RuntimeError("Gemini did not generate valid MCQs.")
+    if len(cleaned) != count:
+        raise RuntimeError(
+            f"Gemini generated {len(cleaned)} valid questions, but {count} were requested. Please try again."
+        )
     return cleaned[:count]
 
 
@@ -278,7 +307,48 @@ def instructor_dashboard():
         abort(403)
     materials = SourceMaterial.query.filter_by(instructor_id=current_user.id).order_by(SourceMaterial.created_at.desc()).all()
     quizzes = Quiz.query.filter_by(instructor_id=current_user.id).order_by(Quiz.created_at.desc()).all()
-    return render_template("instructor_dashboard.html", materials=materials, quizzes=quizzes)
+    submissions = (
+        db.session.query(Attempt, Quiz, User)
+        .join(Quiz, Attempt.quiz_id == Quiz.id)
+        .join(User, Attempt.student_id == User.id)
+        .filter(Quiz.instructor_id == current_user.id)
+        .order_by(Attempt.submitted_at.desc())
+        .all()
+    )
+    grouped_submissions = {}
+    for attempt, quiz, student in submissions:
+        students = grouped_submissions.setdefault(quiz.id, {})
+        result = students.setdefault(student.id, {"student": student, "attempts": []})
+        result["attempts"].append(attempt)
+
+    leaderboards = []
+    for quiz in quizzes:
+        students = list(grouped_submissions.get(quiz.id, {}).values())
+        for result in students:
+            result["attempts"].sort(key=lambda attempt: attempt.submitted_at, reverse=True)
+            result["best_attempt"] = max(result["attempts"], key=lambda attempt: attempt.percentage)
+        students.sort(key=lambda result: (
+            -result["best_attempt"].percentage,
+            result["student"].name.casefold(),
+        ))
+        rank = 0
+        previous_percentage = None
+        for index, result in enumerate(students, start=1):
+            percentage = result["best_attempt"].percentage
+            if percentage != previous_percentage:
+                rank = index
+                previous_percentage = percentage
+            result["rank"] = rank
+        leaderboards.append({"quiz": quiz, "students": students})
+
+    return render_template(
+        "instructor_dashboard.html",
+        materials=materials,
+        quizzes=quizzes,
+        submissions=submissions,
+        leaderboards=leaderboards,
+        passing_percentage=PASSING_PERCENTAGE,
+    )
 
 
 @app.route("/student")
@@ -333,25 +403,54 @@ def generate_quiz():
     title = clean_text(request.form.get("title", ""))
     topic = clean_text(request.form.get("topic", material.title))
     difficulty = request.form.get("difficulty", "medium")
-    question_type = request.form.get("question_type", "multiple_choice")
+    legacy_question_type = request.form.get("question_type", "multiple_choice")
     try:
-        count = int(request.form.get("count", "5"))
+        if "multiple_choice_count" in request.form or "true_false_count" in request.form:
+            multiple_choice_count = int(request.form.get("multiple_choice_count", "0"))
+            true_false_count = int(request.form.get("true_false_count", "0"))
+        else:
+            legacy_count = int(request.form.get("count", "5"))
+            if legacy_question_type == "true_false":
+                multiple_choice_count = 0
+                true_false_count = legacy_count
+            else:
+                multiple_choice_count = legacy_count
+                true_false_count = 0
         time_limit = int(request.form.get("time_limit", "30"))
     except ValueError:
-        flash("Question count and time limit must be numbers.", "error")
+        flash("Question counts and time limit must be numbers.", "error")
         return redirect(url_for("instructor_dashboard"))
-    if difficulty not in {"easy", "medium", "hard"} or question_type != "multiple_choice":
+    if difficulty not in {"easy", "medium", "hard"} or legacy_question_type not in {"multiple_choice", "true_false"}:
         flash("Choose a supported difficulty and question type.", "error")
         return redirect(url_for("instructor_dashboard"))
-    if not 1 <= count <= 50 or not 5 <= time_limit <= 180:
-        flash("Use 1-50 questions and a 5-180 minute time limit.", "error")
+    total_count = multiple_choice_count + true_false_count
+    if (
+        not 0 <= multiple_choice_count <= 50
+        or not 0 <= true_false_count <= 50
+        or not 1 <= total_count <= 50
+        or not 5 <= time_limit <= 180
+    ):
+        flash("Choose 0-50 of each type, 1-50 questions total, and a 5-180 minute time limit.", "error")
         return redirect(url_for("instructor_dashboard"))
     try:
-        items = generate_questions(material.text, topic, count, difficulty, question_type)
+        items = []
+        if multiple_choice_count:
+            items.extend(generate_questions(
+                material.text, topic, multiple_choice_count, difficulty, "multiple_choice"
+            ))
+        if true_false_count:
+            items.extend(generate_questions(
+                material.text, topic, true_false_count, difficulty, "true_false"
+            ))
     except (RuntimeError, TimeoutError, urllib.error.URLError) as exc:
         flash(str(exc), "error")
         return redirect(url_for("instructor_dashboard"))
 
+    question_type = (
+        "mixed" if multiple_choice_count and true_false_count
+        else "multiple_choice" if multiple_choice_count
+        else "true_false"
+    )
     quiz = Quiz(
         instructor_id=current_user.id,
         title=title or f"{topic} Quiz",
@@ -373,7 +472,10 @@ def generate_quiz():
             difficulty=difficulty,
         ))
     db.session.commit()
-    flash(f"Generated {len(items)} questions.", "success")
+    flash(
+        f"Generated {multiple_choice_count} multiple-choice and {true_false_count} True/False questions.",
+        "success",
+    )
     return redirect(url_for("quiz_detail", quiz_id=quiz.id))
 
 
@@ -485,6 +587,9 @@ def delete_quiz(quiz_id):
     quiz = db.session.get(Quiz, quiz_id)
     if not quiz or quiz.instructor_id != current_user.id or current_user.role != "instructor":
         abort(403)
+    if Attempt.query.filter_by(quiz_id=quiz.id).first():
+        flash("This quiz has student submissions. Unpublish it instead to preserve student results.", "error")
+        return redirect(url_for("instructor_dashboard"))
     db.session.delete(quiz)
     db.session.commit()
     flash("Quiz deleted.", "success")

@@ -40,9 +40,9 @@
         <label>Source material<select name="material_id" required>{% for material in materials %}<option value="{{ material.id }}">{{ material.title }}</option>{% endfor %}</select></label>
         <label>Quiz title<input name="title" placeholder="Chapter review"></label>
         <label>Topic<input name="topic" placeholder="e.g. Photosynthesis" required></label>
-        <label>Number of questions<input type="number" name="count" min="1" max="50" value="5"><small>Choose between 1 and 50 questions.</small></label>
+        <label>Multiple-choice questions<input type="number" name="multiple_choice_count" min="0" max="50" value="5" required><small>Enter 0 if you do not want MCQs.</small></label>
+        <label>True/False questions<input type="number" name="true_false_count" min="0" max="50" value="0" required><small>Enter 0 if you do not want True/False. Total must be 1-50.</small></label>
         <label>Difficulty<select name="difficulty"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select></label>
-        <label>Question type<select name="question_type"><option value="multiple_choice">Multiple choice</option></select></label>
         <label>Time limit (minutes)<input type="number" name="time_limit" min="5" max="180" value="30"></label>
         <button class="button primary" type="submit"><span>Generate with Gemini</span></button>
       </form>
@@ -54,6 +54,51 @@
       {% if quizzes %}
       <div class="card-list">{% for quiz in quizzes %}<article class="quiz-card"><a class="quiz-card-link" href="{{ url_for('quiz_detail', quiz_id=quiz.id) }}"><div><b>{{ quiz.title }}</b><small>{{ quiz.topic }} · {{ quiz.difficulty }} · {{ quiz.questions|length }} questions</small></div><span class="status {{ 'published' if quiz.is_published else 'draft' }}">{{ 'Published' if quiz.is_published else 'Draft' }}</span></a><form method="post" action="{{ url_for('delete_quiz', quiz_id=quiz.id) }}" onsubmit="return confirm('Delete this quiz and all its questions?')"><button class="icon-button" type="submit">Delete</button></form></article>{% endfor %}</div>
       {% else %}<div class="empty-state">No quizzes yet.</div>{% endif %}
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><div><span class="eyebrow">Student results</span><h2>Quiz leaderboard ({{ submissions|length }} attempts)</h2><small>Pass mark: {{ passing_percentage }}% · Ranked by each student's best attempt</small></div></div>
+      {% if leaderboards %}
+      <div class="leaderboard-list">
+        {% for leaderboard in leaderboards %}
+        <section class="leaderboard-quiz">
+          <h3>{{ leaderboard.quiz.title }}</h3>
+          {% if leaderboard.students %}
+          <div class="leaderboard-scroll">
+            <table class="leaderboard-table">
+              <thead><tr><th>Rank</th><th>Student</th><th>Attempts</th><th>Best result</th><th>Status</th><th>Attempt details</th></tr></thead>
+              <tbody>
+                {% for result in leaderboard.students %}
+                <tr>
+                  <td>{{ result.rank }}</td>
+                  <td><b>{{ result.student.name }}</b><small>{{ result.student.email }}</small></td>
+                  <td>{{ result.attempts|length }}</td>
+                  <td>{{ result.best_attempt.score }}/{{ result.best_attempt.total }} · {{ result.best_attempt.percentage|round(1) }}%</td>
+                  <td><span class="status {{ 'passed' if result.best_attempt.percentage >= passing_percentage else 'failed' }}">{{ 'Pass' if result.best_attempt.percentage >= passing_percentage else 'Fail' }}</span></td>
+                  <td>
+                    <details>
+                      <summary>View {{ result.attempts|length }} attempts</summary>
+                      <ul class="attempt-history">
+                        {% for attempt in result.attempts %}
+                        <li>
+                          {{ attempt.score }}/{{ attempt.total }} · {{ attempt.percentage|round(1) }}%
+                          <span class="status {{ 'passed' if attempt.percentage >= passing_percentage else 'failed' }}">{{ 'Pass' if attempt.percentage >= passing_percentage else 'Fail' }}</span>
+                          <small>{{ attempt.submitted_at.strftime('%d %b %Y, %H:%M') }}</small>
+                        </li>
+                        {% endfor %}
+                      </ul>
+                    </details>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+          {% else %}<div class="empty-state">No student has attempted this quiz yet.</div>{% endif %}
+        </section>
+        {% endfor %}
+      </div>
+      {% else %}<div class="empty-state">Create a quiz to see its leaderboard here.</div>{% endif %}
     </section>
   </div>
 </section>

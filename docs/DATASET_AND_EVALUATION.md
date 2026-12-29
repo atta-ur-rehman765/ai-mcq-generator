@@ -23,11 +23,11 @@ Uploaded text is whitespace-normalized, decrypted PDFs are rejected, unsupported
 
 Generated questions are automatically checked for:
 
-- Exactly four non-empty options
-- Unique options
+- Exactly four unique options for multiple-choice questions
+- True/False questions restricted to the True and False options
 - A correct answer that exactly matches an option
 - Duplicate question text
-- At least one valid generated result
+- The requested number of valid questions for each selected type
 
 ## Manual evaluation protocol
 
